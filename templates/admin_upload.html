@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ site.tagline }}">
+  <script>
+  (function() {
+    var root = document.documentElement;
+    var theme = 'light';
+    var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+
+    try {
+      var stored = localStorage.getItem('theme');
+      if (stored === 'light' || stored === 'dark') {
+        theme = stored;
+      } else if (media && media.matches) {
+        theme = 'dark';
+      }
+    } catch (error) {
+      if (media && media.matches) {
+        theme = 'dark';
+      }
+    }
+
+    root.setAttribute('data-theme', theme);
+    root.style.colorScheme = theme;
+  })();
+  </script>
+  <style>
+    html {
+      background-color: #f5f5f4;
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      background-color: #1e1b18;
+      color-scheme: dark;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/styles/site.generated.css?v=35">
+</head>
+<body class="admin-console-body">
+  <div class="admin-console-layout">
+    <aside class="admin-console-sidebar">
+      <div class="admin-console-brand-panel">
+        <a class="brand" href="{{ request.url_for('admin_upload_page') }}">
+          <span class="brand-mark">0x</span>
+          <span class="brand-copy">
+            <strong class="brand-title">{{ site.name }}</strong>
+            <span class="brand-subtitle">文章管理台</span>
+          </span>
+        </a>
+        <p class="admin-console-copy">
+          独立后台页面，左侧用目录切换上传与管理，右侧保留简洁的操作区域。
+        </p>
+      </div>
+
+      <nav class="admin-directory" aria-label="Admin Directory">
+        <section class="admin-directory-group">
+          <div class="admin-directory-head">
+            <p class="admin-directory-title">工作区</p>
+          </div>
+
+          <a href="{{ upload_view_path }}" class="admin-directory-link {% if active_admin_view == 'upload' %}admin-directory-link-active{% endif %}">
+            <span>上传文章</span>
+            <small>目录上传</small>
+          </a>
+
+          <a href="{{ manage_view_path }}" class="admin-directory-link {% if active_admin_view == 'manage' %}admin-directory-link-active{% endif %}">
+            <span>管理文章</span>
+            <small>{{ total_articles }} 篇</small>
+          </a>
+        </section>
+      </nav>
+
+      <div class="admin-console-sidebar-foot">
+        <a href="{{ request.url_for('home_page') }}" class="button button-secondary button-wide">返回博客</a>
+      </div>
+    </aside>
+
+    <main class="admin-console-main">
+      <div class="admin-console-scroll">
+        {% if notice %}
+        <div id="toast-modal" class="toast-modal">
+          <div class="toast-modal-overlay"></div>
+          <div class="toast-modal-content toast-modal-{{ notice.kind }}">
+            <div class="toast-modal-icon">
+              {% if notice.kind == 'success' %}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              {% else %}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {% endif %}
+            </div>
+            <p class="toast-modal-text">{{ notice.text }}</p>
+            {% if notice.link %}
+            <a href="{{ notice.link }}" class="toast-modal-link">{{ notice.link_label }}</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if active_admin_view == 'upload' %}
+        <section class="admin-pane">
+          <div class="section-header">
+            <div>
+              <p class="section-kicker">Package Upload</p>
+              <h2 class="section-title">选择文章目录并检测</h2>
+              <p class="section-subtitle">
+                front matter 按当前 `posts` 文档格式解析，`updated` 可不填。
+              </p>
+            </div>
+          </div>
+
+          <div class="upload-note-strip">
+            <span class="upload-note-pill">整包最大 {{ upload_limits.package_mb }} MB</span>
+            <span class="upload-note-pill">单次最多 {{ upload_limits.package_files }} 个文件</span>
+            <span class="upload-note-pill">单个资源最大 {{ upload_limits.asset_mb }} MB</span>
+          </div>
+
+          <form
+            action="{{ request.url_for('upload_markdown_package') }}"
+            method="post"
+            enctype="multipart/form-data"
+            class="upload-form-block"
+            id="folder-upload-form"
+            data-validate-url="{{ request.url_for('validate_markdown_package') }}"
+          >
+            <label class="upload-dropzone" id="folder-dropzone">
+              <span class="upload-dropzone-title">选择文章文件夹</span>
+              <small class="upload-dropzone-text">
+                例如 `2026-3-17/2026-3-17_搜索skill全解析.md`、`2026-3-17/image.png`。选择后会自动开始后端检测。
+              </small>
+              <input
+                type="file"
+                name="package_files"
+                id="folder-upload-input"
+                webkitdirectory
+                directory
+                multiple
+                required
+                class="text-sm text-stone-500"
+              >
+            </label>
+
+            <div class="upload-summary" id="folder-upload-summary">尚未选择文章文件夹。</div>
+            <p class="upload-helper" id="folder-upload-helper">请选择目录，后端会返回检测结果和目录结构。</p>
+
+            <!-- 标签栏 -->
+            <div class="upload-tabs" id="folder-upload-tabs" hidden>
+              <button type="button" class="upload-tab upload-tab-active" data-tab="detect">
+                检测
+              </button>
+              <button type="button" class="upload-tab" data-tab="structure">
+                结构
+              </button>
+            </div>
+
+            <!-- 检测标签内容 -->
+            <div id="folder-tab-detect" class="upload-tab-content" hidden>
+              <div class="upload-summary" id="folder-upload-summary">尚未选择文章文件夹。</div>
+
+              <div class="upload-detail-grid" id="folder-upload-meta" hidden>
+                <span class="upload-detail-chip" id="folder-upload-folder">目录: -</span>
+                <span class="upload-detail-chip" id="folder-upload-count">文件数: -</span>
+                <span class="upload-detail-chip" id="folder-upload-markdown">Markdown: -</span>
+                <span class="upload-detail-chip" id="folder-upload-assets">资源: -</span>
+              </div>
+
+              <p class="upload-helper" id="folder-upload-helper">请选择目录，后端会返回检测结果和目录结构。</p>
+
+              <!-- 验证结果日志输出 -->
+              <div class="upload-log-panel" id="folder-upload-log" hidden>
+                <div id="folder-upload-log-content"></div>
+              </div>
+
+              <div class="upload-submit-row" id="folder-submit-row" hidden>
+                <button type="submit" class="button button-primary button-wide" id="folder-submit" disabled>
+                  上传文章目录
+                </button>
+              </div>
+            </div>
+
+            <!-- 结构标签内容 -->
+            <div id="folder-tab-structure" class="upload-tab-content" hidden>
+              <section class="upload-validation-card">
+                <p class="section-kicker">Structure</p>
+                <h3 class="mt-2 text-xl font-semibold tracking-tight">目录结构</h3>
+                <div class="upload-structure-tree" id="folder-upload-structure"></div>
+              </section>
+            </div>
+          </form>
+        </section>
+        {% else %}
+        <section class="admin-pane">
+          <div class="manage-split-layout">
+            <div class="manage-list-panel">
+              <div class="manage-list-header">
+                <div>
+                  <p class="section-kicker">Articles</p>
+                  <h3 class="manage-list-title">文章列表</h3>
+                  <p class="section-subtitle">全部 {{ managed_posts_filtered_total }} 篇文章，按发布日期倒序排列</p>
+                </div>
+              </div>
+
+              {% if managed_posts %}
+              <div class="manage-list-scroll">
+              {% for post in managed_posts %}
+                <div class="manage-list-item {% if post.selected %}manage-list-item-active{% endif %}">
+                  <a href="{{ post.editor_path }}" class="manage-list-item-link">
+                    <div class="manage-list-item-main">
+                      <span class="manage-list-item-date">{{ post.date }}</span>
+                      <span class="manage-list-item-title">{{ post.title }}</span>
+                    </div>
+                    <div class="manage-list-item-meta">
+                      {% for node in post.catalog_links %}
+                      <span class="manage-list-chip">{{ node.name }}</span>
+                      {% endfor %}
+                      <span class="manage-list-chip">{{ post.view_count }} 次阅读</span>
+                    </div>
+                  </a>
+                  <a href="{{ post.download_path }}" class="manage-list-item-download" title="下载文章" download>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </a>
+                </div>
+              {% endfor %}
+              </div>
+              {% else %}
+              <div class="empty-state">
+                <p class="section-kicker">Empty</p>
+                <h3 class="section-title">暂无文章</h3>
+                <p class="section-subtitle">请先上传文章。</p>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="manage-editor-panel">
+              {% if editor_post %}
+              <div class="manage-editor-header">
+                <span class="manage-editor-title">{{ editor_post.title }}</span>
+                <div class="manage-editor-links">
+                  <a href="{{ editor_post.detail_path }}" target="_blank" rel="noreferrer">查看</a>
+                  <a href="{{ editor_post.download_path }}" target="_blank" rel="noreferrer">下载</a>
+                </div>
+              </div>
+
+              <div class="manage-editor-meta">
+                <span>{{ editor_post.storage_path }}</span>
+                <span>Slug: {{ editor_post.slug }}</span>
+                <span>日期: {{ editor_post.date }}</span>
+              </div>
+
+              <form action="{{ request.url_for('update_markdown_post') }}" method="post" class="manage-editor-form">
+                <input type="hidden" name="slug" value="{{ editor_post.slug }}">
+
+                <div class="manage-editor-field-row">
+                  <label class="manage-editor-field">
+                    <span>一级目录</span>
+                    <input
+                      type="text"
+                      name="catalog_primary"
+                      class="manage-editor-input"
+                      value="{{ editor_post.editor_catalog_primary }}"
+                      required
+                    >
+                  </label>
+
+                  <label class="manage-editor-field">
+                    <span>二级目录</span>
+                    <input
+                      type="text"
+                      name="catalog_secondary"
+                      class="manage-editor-input"
+                      value="{{ editor_post.editor_catalog_secondary }}"
+                      required
+                    >
+                  </label>
+                </div>
+
+                <label class="manage-editor-label">
+                  <span>Markdown 原文</span>
+                </label>
+                <textarea
+                  name="content"
+                  class="manage-editor-textarea"
+                  spellcheck="false"
+                  required
+                >{{- editor_post.raw_content -}}</textarea>
+
+                <div class="manage-editor-actions">
+                  <button type="submit" class="button button-primary">保存修改</button>
+                  <button type="button" class="button button-danger" onclick="if(confirm('确定删除这篇文章以及同目录下的资源文件吗？')){document.getElementById('delete-form').submit();}">删除文章</button>
+                </div>
+              </form>
+
+              <form
+                id="delete-form"
+                action="{{ request.url_for('delete_markdown_post') }}"
+                method="post"
+              >
+                <input type="hidden" name="slug" value="{{ editor_post.slug }}">
+              </form>
+              {% else %}
+              <div class="empty-state">
+                <p class="section-kicker">Select</p>
+                <h3 class="section-title">从左侧选择一篇文章</h3>
+                <p class="section-subtitle">选中后这里会显示 Markdown 原文编辑器</p>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Toast Modal 自动消失逻辑
+    var toastModal = document.getElementById('toast-modal');
+    if (toastModal) {
+      var toastOverlay = toastModal.querySelector('.toast-modal-overlay');
+      setTimeout(function() {
+        toastModal.classList.add('active');
+      }, 50);
+      setTimeout(function() {
+        toastModal.classList.remove('active');
+      }, 3000);
+      if (toastOverlay) {
+        toastOverlay.addEventListener('click', function() {
+          toastModal.classList.remove('active');
+        });
+      }
+    }
+
+    var folderForm = document.getElementById('folder-upload-form');
+    var folderInput = document.getElementById('folder-upload-input');
+
+    if (!folderForm || !folderInput) {
+      return;
+    }
+
+    var folderSummary = document.getElementById('folder-upload-summary');
+    var folderHelper = document.getElementById('folder-upload-helper');
+    var folderDropzone = document.getElementById('folder-dropzone');
+    var folderMeta = document.getElementById('folder-upload-meta');
+    var folderName = document.getElementById('folder-upload-folder');
+    var folderCount = document.getElementById('folder-upload-count');
+    var folderMarkdown = document.getElementById('folder-upload-markdown');
+    var folderAssets = document.getElementById('folder-upload-assets');
+    var folderSubmitRow = document.getElementById('folder-submit-row');
+    var folderSubmit = document.getElementById('folder-submit');
+    var validateUrl = folderForm.dataset.validateUrl || '';
+
+    var previewPanel = document.getElementById('folder-preview-panel');
+    var previewTitle = document.getElementById('folder-preview-title');
+    var previewSlug = document.getElementById('folder-preview-slug');
+    var previewDate = document.getElementById('folder-preview-date');
+    var previewUpdated = document.getElementById('folder-preview-updated');
+    var previewCatalog = document.getElementById('folder-preview-catalog');
+    var previewReading = document.getElementById('folder-preview-reading');
+    var previewPath = document.getElementById('folder-preview-path');
+
+    var validationPanel = document.getElementById('folder-validation-panel');
+    var checksContainer = document.getElementById('folder-upload-checks');
+    var structurePanel = document.getElementById('folder-structure-panel');
+    var structureContainer = document.getElementById('folder-upload-structure');
+
+    // 标签页相关
+    var folderUploadTabs = document.getElementById('folder-upload-tabs');
+    var tabButtons = document.querySelectorAll('.upload-tab');
+    var tabContents = document.querySelectorAll('.upload-tab-content');
+    var folderUploadLog = document.getElementById('folder-upload-log');
+    var folderUploadLogContent = document.getElementById('folder-upload-log-content');
+
+    var activeValidationToken = 0;
+
+    function formatFileSize(size) {
+      if (size >= 1024 * 1024) {
+        return (size / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+      if (size >= 1024) {
+        return Math.round(size / 1024) + ' KB';
+      }
+      return size + ' B';
+    }
+
+    function setUploadEnabled(enabled) {
+      folderSubmit.disabled = !enabled;
+      folderSubmitRow.hidden = !enabled;
+    }
+
+    function clearRelativePathFields() {
+      folderForm.querySelectorAll('.relative-path-field').forEach(function(node) {
+        node.remove();
+      });
+    }
+
+    function appendRelativePathFields(files) {
+      clearRelativePathFields();
+      files.forEach(function(file) {
+        var hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'relative_paths';
+        hidden.value = file.webkitRelativePath || file.name;
+        hidden.className = 'relative-path-field';
+        folderForm.appendChild(hidden);
+      });
+    }
+
+    function resetPanels() {
+      folderUploadTabs.hidden = true;
+      folderMeta.hidden = true;
+      folderUploadLog.hidden = true;
+      folderUploadLogContent.innerHTML = '';
+      document.getElementById('folder-tab-detect').hidden = true;
+      document.getElementById('folder-tab-structure').hidden = true;
+      structureContainer.innerHTML = '';
+      setUploadEnabled(false);
+    }
+
+    function setHelper(text, kind) {
+      folderHelper.textContent = text;
+      folderHelper.classList.toggle('upload-helper-error', kind === 'error');
+      folderHelper.classList.toggle('upload-helper-success', kind === 'success');
+    }
+
+    function switchTab(tabName) {
+      tabButtons.forEach(function(btn) {
+        btn.classList.toggle('upload-tab-active', btn.dataset.tab === tabName);
+      });
+      tabContents.forEach(function(content) {
+        content.hidden = content.id !== 'folder-tab-' + tabName;
+      });
+    }
+
+    function setupTabSwitch() {
+      tabButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          switchTab(btn.dataset.tab);
+        });
+      });
+    }
+
+    function createCheckItem(check) {
+      var item = document.createElement('div');
+      item.className = 'upload-check-item';
+
+      var badge = document.createElement('span');
+      badge.className = 'upload-check-badge upload-check-' + (check.status || 'neutral');
+      badge.textContent = check.status === 'success' ? '通过' : (check.status === 'error' ? '失败' : '信息');
+
+      var copy = document.createElement('div');
+      copy.className = 'upload-check-copy';
+
+      var title = document.createElement('strong');
+      title.textContent = check.label;
+      copy.appendChild(title);
+
+      var detail = document.createElement('p');
+      detail.textContent = check.detail;
+      copy.appendChild(detail);
+
+      item.appendChild(badge);
+      item.appendChild(copy);
+      return item;
+    }
+
+    function createTreeList(nodes) {
+      var list = document.createElement('ul');
+      list.className = 'upload-tree-list';
+
+      nodes.forEach(function(node) {
+        var item = document.createElement('li');
+        item.className = 'upload-tree-node';
+
+        var line = document.createElement('div');
+        line.className = node.type === 'directory' ? 'upload-tree-branch upload-tree-dir' : 'upload-tree-branch upload-tree-file';
+
+        var name = document.createElement('span');
+        name.textContent = node.name;
+        line.appendChild(name);
+
+        if (node.type === 'file') {
+          var meta = document.createElement('span');
+          meta.className = 'upload-tree-meta';
+          meta.textContent = node.is_markdown ? 'Markdown' : formatFileSize(node.size);
+          line.appendChild(meta);
+        }
+
+        item.appendChild(line);
+
+        if (node.type === 'directory' && node.children && node.children.length) {
+          item.appendChild(createTreeList(node.children));
+        }
+
+        list.appendChild(item);
+      });
+
+      return list;
+    }
+
+    function renderValidationResult(data) {
+      // 显示标签栏
+      folderUploadTabs.hidden = false;
+
+      // 切换到检测标签
+      switchTab('detect');
+
+      // 显示目录信息
+      if (data.summary) {
+        folderMeta.hidden = false;
+        folderName.textContent = '目录: ' + data.summary.folder_name;
+        folderCount.textContent = '文件数: ' + data.summary.file_count;
+        folderMarkdown.textContent = 'Markdown: ' + data.summary.markdown_count;
+        folderAssets.textContent = '资源: ' + data.summary.asset_count;
+        folderSummary.textContent =
+          '已选择 ' + data.summary.folder_name +
+          '，共 ' + data.summary.file_count + ' 个文件，总大小 ' + formatFileSize(data.summary.total_size) + '。';
+      }
+
+      // 显示日志面板
+      folderUploadLog.hidden = false;
+
+      // 渲染日志内容
+      folderUploadLogContent.innerHTML = '';
+
+      var hasError = false;
+
+      (data.checks || []).forEach(function(check) {
+        var line = document.createElement('div');
+        line.className = 'upload-log-line';
+
+        var icon = document.createElement('span');
+        icon.className = 'upload-log-icon';
+
+        var message = document.createElement('span');
+        message.className = 'upload-log-message';
+
+        if (check.status === 'success') {
+          icon.className += ' upload-log-success';
+          icon.textContent = '✓';
+        } else if (check.status === 'error') {
+          icon.className += ' upload-log-error';
+          icon.textContent = '✕';
+          hasError = true;
+        } else {
+          icon.className += ' upload-log-warning';
+          icon.textContent = '⚠';
+        }
+
+        message.textContent = check.label + ': ' + check.detail;
+
+        line.appendChild(icon);
+        line.appendChild(message);
+        folderUploadLogContent.appendChild(line);
+      });
+
+      // 渲染目录结构到结构标签
+      structureContainer.innerHTML = '';
+      if (data.structure && data.structure.length) {
+        structureContainer.appendChild(createTreeList(data.structure));
+      }
+
+      // 上传按钮显示逻辑
+      folderDropzone.classList.toggle('upload-dropzone-ready', !hasError);
+      setUploadEnabled(!hasError);
+      setHelper(
+        hasError ? '目录检测未通过，请根据下方结果修改后重试。' : '目录检测通过，可以直接上传。',
+        hasError ? 'error' : 'success'
+      );
+    }
+
+    async function validateSelectedFolder(files) {
+      var validationToken = ++activeValidationToken;
+      resetPanels();
+
+      if (!files.length) {
+        folderSummary.textContent = '尚未选择文章文件夹。';
+        setHelper('请选择目录，后端会返回检测结果和目录结构。', 'neutral');
+        folderDropzone.classList.remove('upload-dropzone-ready');
+        return;
+      }
+
+      var firstPath = files[0].webkitRelativePath || files[0].name;
+      var localFolderName = firstPath.indexOf('/') === -1 ? '当前目录' : firstPath.split('/')[0];
+      folderSummary.textContent = '已选择 ' + localFolderName + '，正在请求后端检测...';
+      setHelper('正在检测目录，请稍候。', 'neutral');
+
+      var formData = new FormData();
+      files.forEach(function(file) {
+        formData.append('package_files', file);
+        formData.append('relative_paths', file.webkitRelativePath || file.name);
+      });
+
+      try {
+        var response = await fetch(validateUrl, {
+          method: 'POST',
+          body: formData
+        });
+
+        if (validationToken !== activeValidationToken) {
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error('后端检测请求失败。');
+        }
+
+        var payload = await response.json();
+        renderValidationResult(payload.data || {});
+      } catch (error) {
+        if (validationToken !== activeValidationToken) {
+          return;
+        }
+
+        folderSummary.textContent = '目录检测失败。';
+        setHelper(error.message || '检测请求失败，请稍后重试。', 'error');
+        validationPanel.hidden = false;
+        checksContainer.innerHTML = '';
+        checksContainer.appendChild(createCheckItem({
+          label: '目录检测',
+          status: 'error',
+          detail: error.message || '检测请求失败，请稍后重试。'
+        }));
+        folderDropzone.classList.remove('upload-dropzone-ready');
+        setUploadEnabled(false);
+      }
+    }
+
+    // 初始化标签页切换
+    setupTabSwitch();
+
+    folderInput.addEventListener('change', function() {
+      var files = Array.from(folderInput.files || []);
+      appendRelativePathFields(files);
+      validateSelectedFolder(files);
+    });
+
+    folderForm.addEventListener('submit', function(event) {
+      if (folderSubmit.disabled) {
+        event.preventDefault();
+        return;
+      }
+
+      appendRelativePathFields(Array.from(folderInput.files || []));
+    });
+  });
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-card text-center">
+  <p class="section-kicker">404</p>
+  <h1 class="section-title">文章不存在</h1>
+  <p class="section-subtitle mx-auto max-w-2xl">这个 slug 没有对应文章。你可以返回首页继续浏览，或者前往上传页发布一篇新的 Markdown 文章。</p>
+  <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+    <a class="button button-primary" href="{{ request.url_for('home_page') }}">返回首页</a>
+    <a class="button button-secondary" href="{{ request.url_for('admin_upload_page') }}">去上传</a>
+  </div>
+</section>
+{% endblock %}

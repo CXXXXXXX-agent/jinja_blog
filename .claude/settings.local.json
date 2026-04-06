@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//d D:/**)",
+      "Bash(python -c \"from blog.application import app; print\\('App created successfully'\\)\")",
+      "Bash(python:*)"
+    ]
+  }
+}

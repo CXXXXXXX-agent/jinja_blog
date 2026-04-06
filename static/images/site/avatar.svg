@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" fill="none">
+  <rect width="320" height="320" rx="44" fill="#111815"/>
+  <rect x="20" y="20" width="280" height="280" rx="34" fill="#1A2420" stroke="#32433C"/>
+  <circle cx="160" cy="128" r="54" fill="#53C59A" fill-opacity="0.18" stroke="#53C59A" stroke-width="4"/>
+  <path d="M116 214C124 184 144 168 160 168C176 168 196 184 204 214" stroke="#F3F1EA" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="140" cy="122" r="8" fill="#F3F1EA"/>
+  <circle cx="180" cy="122" r="8" fill="#F3F1EA"/>
+  <path d="M144 144C149 150 154 152 160 152C166 152 171 150 176 144" stroke="#F3F1EA" stroke-width="8" stroke-linecap="round"/>
+  <rect x="74" y="238" width="172" height="28" rx="14" fill="#53C59A" fill-opacity="0.16"/>
+  <text x="106" y="257" fill="#DDF4EA" font-size="16" font-family="IBM Plex Mono, monospace">root@blog</text>
+</svg>

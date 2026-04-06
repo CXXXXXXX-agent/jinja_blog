@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>编辑文章 - {{ editor_post.title }}</title>
+  <script>
+  (function() {
+    var root = document.documentElement;
+    var theme = 'light';
+    var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+
+    try {
+      var stored = localStorage.getItem('theme');
+      if (stored === 'light' || stored === 'dark') {
+        theme = stored;
+      } else if (media && media.matches) {
+        theme = 'dark';
+      }
+    } catch (error) {
+      if (media && media.matches) {
+        theme = 'dark';
+      }
+    }
+
+    root.setAttribute('data-theme', theme);
+    root.style.colorScheme = theme;
+  })();
+  </script>
+  <style>
+    html {
+      background-color: #f5f5f4;
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      background-color: #1e1b18;
+      color-scheme: dark;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/styles/site.generated.css?v=35">
+</head>
+<body class="admin-console-body">
+  <div class="admin-console-layout">
+    <aside class="admin-console-sidebar">
+      <div class="admin-console-brand-panel">
+        <a class="brand" href="{{ request.url_for('admin_upload_page') }}">
+          <span class="brand-mark">0x</span>
+          <span class="brand-copy">
+            <strong class="brand-title">{{ site.name }}</strong>
+            <span class="brand-subtitle">文章管理台</span>
+          </span>
+        </a>
+      </div>
+
+      <nav class="admin-directory" aria-label="Admin Directory">
+        <section class="admin-directory-group">
+          <div class="admin-directory-head">
+            <p class="admin-directory-title">工作区</p>
+          </div>
+
+          <a href="{{ request.url_for('admin_upload_page') }}" class="admin-directory-link {% if active_admin_view == 'upload' %}admin-directory-link-active{% endif %}">
+            <span>上传文章</span>
+            <small>目录上传</small>
+          </a>
+
+          <a href="{{ request.url_for('admin_manage_page') }}" class="admin-directory-link {% if active_admin_view == 'manage' %}admin-directory-link-active{% endif %}">
+            <span>管理文章</span>
+            <small>{{ total_articles }} 篇</small>
+          </a>
+        </section>
+      </nav>
+
+      <div class="admin-console-sidebar-foot">
+        <a href="{{ request.url_for('home_page') }}" class="button button-secondary button-wide">返回博客</a>
+      </div>
+    </aside>
+
+    <main class="admin-console-main">
+      <div class="admin-console-scroll">
+        {% if notice %}
+        <div id="toast-modal" class="toast-modal">
+          <div class="toast-modal-overlay"></div>
+          <div class="toast-modal-content toast-modal-{{ notice.kind }}">
+            <div class="toast-modal-icon">
+              {% if notice.kind == 'success' %}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              {% else %}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {% endif %}
+            </div>
+            <p class="toast-modal-text">{{ notice.text }}</p>
+          </div>
+        </div>
+        {% endif %}
+
+        <section class="admin-pane admin-pane-muted">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">编辑文章</h2>
+              <p class="section-subtitle">
+                <a href="{{ editor_post.detail_path }}" target="_blank" rel="noreferrer">查看文章</a>
+                ·
+                <a href="{{ request.url_for('admin_manage_page') }}">返回列表</a>
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-info-grid">
+            <span>路径: {{ editor_post.storage_path }}</span>
+            <span>Slug: {{ editor_post.slug }}</span>
+            <span>日期: {{ editor_post.date }}</span>
+          </div>
+
+          <form action="{{ request.url_for('update_markdown_post') }}" method="post" class="edit-form">
+            <input type="hidden" name="slug" value="{{ editor_post.slug }}">
+
+            <div class="edit-field-grid">
+              <label class="edit-field">
+                <span>一级目录</span>
+                <input
+                  type="text"
+                  name="catalog_primary"
+                  class="edit-input"
+                  value="{{ editor_post.editor_catalog_primary }}"
+                  required
+                >
+              </label>
+
+              <label class="edit-field">
+                <span>二级目录</span>
+                <input
+                  type="text"
+                  name="catalog_secondary"
+                  class="edit-input"
+                  value="{{ editor_post.editor_catalog_secondary }}"
+                  required
+                >
+              </label>
+            </div>
+
+            <label class="edit-label" for="markdown-editor">
+              <span>Markdown 原文</span>
+            </label>
+            <textarea
+              id="markdown-editor"
+              name="content"
+              class="edit-textarea"
+              spellcheck="false"
+              required
+            >{{- editor_post.raw_content -}}</textarea>
+
+            <div class="edit-actions">
+              <button type="submit" class="button button-primary">保存修改</button>
+              <button type="button" class="button button-danger" onclick="if(confirm('确定删除这篇文章以及同目录下的资源文件吗？')){document.getElementById('delete-form').submit();}">删除文章</button>
+            </div>
+          </form>
+
+          <form
+            id="delete-form"
+            action="{{ request.url_for('delete_markdown_post') }}"
+            method="post"
+          >
+            <input type="hidden" name="slug" value="{{ editor_post.slug }}">
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var toastModal = document.getElementById('toast-modal');
+    if (toastModal) {
+      var toastOverlay = toastModal.querySelector('.toast-modal-overlay');
+      setTimeout(function() {
+        toastModal.classList.add('active');
+      }, 50);
+      setTimeout(function() {
+        toastModal.classList.remove('active');
+      }, 3000);
+      if (toastOverlay) {
+        toastOverlay.addEventListener('click', function() {
+          toastModal.classList.remove('active');
+        });
+      }
+    }
+  });
+  </script>
+</body>
+</html>

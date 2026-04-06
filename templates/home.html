@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-card">
+  <div class="section-header">
+    <div>
+      <p class="section-kicker">Articles</p>
+      <h2 class="section-title">最近文章</h2>
+      <p class="section-subtitle">
+        {% if search_query %}
+        搜索 "{{ search_query }}" 找到 {{ filtered_total }} 篇文章。
+        {% elif active_catalog %}
+        当前分类下共找到 {{ filtered_total }} 篇文章。
+        {% else %}
+        所有内容按发布时间倒序排列。
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <form class="search-form" method="get" action="/" id="search-form">
+        <div class="search-wrapper">
+          <input
+            type="text"
+            name="q"
+            value="{{ search_query or '' }}"
+            placeholder="搜索文章标题或摘要..."
+            class="search-input"
+            id="search-input"
+          >
+          {% if search_query %}
+          <button type="button" class="search-clear" onclick="clearSearch()" aria-label="清除搜索">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          {% endif %}
+        </div>
+        {% if active_catalog %}
+        <input type="hidden" name="catalog" value="{{ active_catalog }}">
+        {% endif %}
+      </form>
+      <span class="page-pill">第 {{ page }} 页，共 {{ total_pages }} 页</span>
+    </div>
+  </div>
+
+  {% if posts %}
+  <div class="post-grid mt-6">
+    {% for post in posts %}
+    <article class="post-card">
+      <div class="post-body">
+        <p class="meta-line">{{ post.date }} · {{ post.reading_time }} 分钟阅读 · {{ post.view_count }} 次阅读</p>
+        <h3 class="post-title">
+          <a href="{{ post.detail_path }}">{{ post.title }}</a>
+        </h3>
+        <p class="post-summary">{{ post.summary }}</p>
+
+        <div class="chip-row">
+          {% for node in post.catalog_links %}
+          <a href="{{ node.path }}" class="chip {% if loop.last %}chip-active{% endif %}">{{ node.name }}</a>
+          {% endfor %}
+        </div>
+
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state mt-6">
+    <p class="section-kicker">Empty</p>
+    <h3 class="section-title">还没有匹配的文章</h3>
+    <p class="section-subtitle">你可以前往上传页添加新的 Markdown 文件，或者切换左侧目录查看其他分类。</p>
+    <div class="mt-5">
+      <a href="{{ request.url_for('admin_upload_page') }}" class="button button-primary">去上传</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+{% if total_pages > 1 %}
+<nav class="pager">
+  {% if previous_page_path %}
+  <a class="button button-secondary button-wide sm:w-auto" href="{{ previous_page_path }}">上一页</a>
+  {% else %}
+  <span class="button button-muted button-wide sm:w-auto">上一页</span>
+  {% endif %}
+
+  <div class="pager-numbers">
+    {% if total_pages <= 7 %}
+      {% for p in range(1, total_pages + 1) %}
+        {% if p == page %}
+        <span class="pager-number pager-number-current">{{ p }}</span>
+        {% else %}
+        <a href="{{ build_page_path(p) }}" class="pager-number">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+    {% else %}
+      {% if page <= 3 %}
+        {% for p in range(1, 5) %}
+          {% if p == page %}
+          <span class="pager-number pager-number-current">{{ p }}</span>
+          {% else %}
+          <a href="{{ build_page_path(p) }}" class="pager-number">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+        <span class="pager-ellipsis">...</span>
+        <a href="{{ build_page_path(total_pages) }}" class="pager-number">{{ total_pages }}</a>
+      {% elif page >= total_pages - 2 %}
+        <a href="{{ build_page_path(1) }}" class="pager-number">1</a>
+        <span class="pager-ellipsis">...</span>
+        {% for p in range(total_pages - 3, total_pages + 1) %}
+          {% if p == page %}
+          <span class="pager-number pager-number-current">{{ p }}</span>
+          {% else %}
+          <a href="{{ build_page_path(p) }}" class="pager-number">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <a href="{{ build_page_path(1) }}" class="pager-number">1</a>
+        <span class="pager-ellipsis">...</span>
+        {% for p in range(page - 1, page + 2) %}
+          {% if p == page %}
+          <span class="pager-number pager-number-current">{{ p }}</span>
+          {% else %}
+          <a href="{{ build_page_path(p) }}" class="pager-number">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+        <span class="pager-ellipsis">...</span>
+        <a href="{{ build_page_path(total_pages) }}" class="pager-number">{{ total_pages }}</a>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  {% if next_page_path %}
+  <a class="button button-secondary button-wide sm:w-auto" href="{{ next_page_path }}">下一页</a>
+  {% else %}
+  <span class="button button-muted button-wide sm:w-auto">下一页</span>
+  {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block body_class %}post-detail-page{% endblock %}
+
+{% block content %}
+<div class="post-detail-shell" id="post-top">
+  <div class="reading-strip" aria-label="阅读进度">
+    <div class="reading-strip-track" aria-hidden="true">
+      <span class="progress-bar" id="reading-progress-bar"></span>
+    </div>
+    <span id="reading-progress-value" class="reading-strip-value">0%</span>
+  </div>
+
+  <article class="detail-grid post-detail-grid">
+    <section class="section-card article-main">
+      <p class="section-kicker article-meta">
+        {{ post.date }}
+        {% if post.updated %}
+        / 更新于 {{ post.updated }}
+        {% endif %}
+        / {{ post.reading_time }} 分钟阅读 / {{ post.word_count }} 字
+        / {{ post.view_count }} 次阅读
+      </p>
+      <h1 class="section-title article-title">{{ post.title }}</h1>
+      <p class="section-subtitle article-summary">{{ post.summary }}</p>
+
+      <div class="chip-row article-tags">
+        {% for node in post.catalog_links %}
+        <a href="{{ node.path }}" class="chip {% if loop.last %}chip-active{% endif %}">{{ node.name }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="content-prose article-content" id="article-content">
+        {{ post.content_html | safe }}
+      </div>
+    </section>
+
+    <aside class="detail-sidebar post-detail-sidebar">
+      <div class="post-detail-sidebar-inner">
+        {% if post.toc_html %}
+        <section class="section-card sidebar-panel post-toc-panel">
+          <p class="section-kicker">Outline</p>
+          <h2 class="mt-1 text-xl font-semibold tracking-tight">本文目录</h2>
+
+          <nav class="toc-scroller toc-list post-toc-nav" aria-label="Table of contents">
+            {{ post.toc_html | safe }}
+          </nav>
+        </section>
+        {% endif %}
+
+        <a href="#post-top" class="button button-secondary button-wide">回到顶部</a>
+      </div>
+    </aside>
+  </article>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var article = document.getElementById('article-content');
+  var progressBar = document.getElementById('reading-progress-bar');
+  var progressValue = document.getElementById('reading-progress-value');
+  var readingStrip = document.querySelector('.reading-strip');
+  var tocLinks = Array.from(document.querySelectorAll('.post-toc-nav a[href^="#"]'));
+  var headings = tocLinks
+    .map(function(link) {
+      var href = link.getAttribute('href') || '';
+      var targetId = decodeURIComponent(href.slice(1));
+      if (!targetId) {
+        return null;
+      }
+
+      return document.getElementById(targetId);
+    })
+    .filter(Boolean);
+
+  if (!article || !progressBar || !progressValue) {
+    return;
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  function getStickyOffset() {
+    if (!readingStrip) {
+      return 120;
+    }
+
+    return Math.round(readingStrip.getBoundingClientRect().bottom + 20);
+  }
+
+  function updateProgress() {
+    var articleTop = article.getBoundingClientRect().top + window.scrollY;
+    var articleHeight = article.offsetHeight;
+    var articleBottom = articleTop + articleHeight;
+    var stickyOffset = getStickyOffset();
+    var readingStart = articleTop - stickyOffset;
+    var readingEnd = articleBottom - window.innerHeight;
+    var viewportBottom = window.scrollY + window.innerHeight;
+    var documentBottom = document.documentElement.scrollHeight;
+    var progress = 0;
+
+    if (window.scrollY > readingStart) {
+      if (readingEnd <= readingStart) {
+        progress = clamp((window.scrollY - readingStart) / Math.max(articleHeight, 1), 0, 1);
+      } else {
+        progress = clamp((window.scrollY - readingStart) / Math.max(readingEnd - readingStart, 1), 0, 1);
+      }
+    }
+
+    if (viewportBottom >= articleBottom || viewportBottom >= documentBottom - 2) {
+      progress = 1;
+    }
+
+    var percent = Math.round(progress * 100);
+
+    progressBar.style.width = percent + '%';
+    progressValue.textContent = percent + '%';
+  }
+
+  function updateActiveHeading() {
+    if (!headings.length) {
+      return;
+    }
+
+    var stickyOffset = getStickyOffset();
+    var currentId = headings[0].id;
+    headings.forEach(function(heading) {
+      if (heading.getBoundingClientRect().top <= stickyOffset) {
+        currentId = heading.id;
+      }
+    });
+
+    tocLinks.forEach(function(link) {
+      link.classList.toggle('active', link.getAttribute('href') === '#' + currentId);
+    });
+  }
+
+  function handleScroll() {
+    updateProgress();
+    updateActiveHeading();
+  }
+
+  tocLinks.forEach(function(link) {
+    link.addEventListener('click', function(event) {
+      var href = link.getAttribute('href') || '';
+      var targetId = decodeURIComponent(href.slice(1));
+      var target = targetId ? document.getElementById(targetId) : null;
+      if (!target) {
+        return;
+      }
+
+      event.preventDefault();
+      var targetTop = target.getBoundingClientRect().top + window.scrollY - getStickyOffset();
+      window.scrollTo({
+        top: Math.max(targetTop, 0),
+        behavior: 'smooth'
+      });
+      history.replaceState(null, '', '#' + target.id);
+    });
+  });
+
+  handleScroll();
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  window.addEventListener('resize', handleScroll);
+});
+</script>
+{% endblock %}
